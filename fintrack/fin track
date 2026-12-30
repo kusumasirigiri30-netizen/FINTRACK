@@ -1,0 +1,156 @@
+import java.util.*;
+
+public class FinTrack {
+    public static void main(String[] args)
+        throws BankException {
+        Bank bank = new Bank();
+        SavingsAccount s =
+            new SavingsAccount(
+            101, "Asha", 10000);
+        bank.add(s);
+        bank.add(new CurrentAccount(
+            102, "Ravi", 2000));
+        System.out.println("== FINTRACK ==");
+        bank.report();
+        System.out.println("\n-- Deposit");
+        bank.find(101).deposit(2500);
+        System.out.println("-- Withdraw");
+        bank.find(102).withdraw(4000);
+        System.out.println("-- Transfer");
+        bank.transfer(101, 102, 3000);
+        System.out.println("-- Interest 4%");
+        s.addInterest(4);
+        bank.report();
+        System.out.println("\n-- Errors");
+        try {
+            bank.find(101).withdraw(50000);
+        } catch (BankException e) {
+            System.out.println(e.getMessage());
+        }
+        try {
+            bank.find(101).deposit(-10);
+        } catch (BankException e) {
+            System.out.println(e.getMessage());
+        }
+        try {
+            bank.find(999);
+        } catch (BankException e) {
+            System.out.println(e.getMessage());
+        }
+        System.out.println("\n-- History 101");
+        s.printHistory();
+    }
+}
+
+class BankException extends Exception {
+    BankException(String msg) {
+        super(msg);
+    }
+}
+
+abstract class Account {
+    private final int number;
+    private final String holder;
+    protected double balance;
+    private final List<String> history =
+        new ArrayList<>();
+    Account(int number, String holder,
+        double opening) {
+        this.number = number;
+        this.holder = holder;
+        this.balance = opening;
+        record("Open", opening);
+    }
+    abstract double limit();
+    abstract String type();
+    int getNumber() {
+        return number;
+    }
+    void record(String kind, double amt) {
+        history.add(String.format(
+            "%-9s%9.2f", kind, amt));
+    }
+    void check(double amt)
+        throws BankException {
+        if (amt <= 0)
+            throw new BankException(
+            "Invalid amount");
+    }
+    void deposit(double amt)
+        throws BankException {
+        check(amt);
+        balance += amt;
+        record("Deposit", amt);
+    }
+    void withdraw(double amt)
+        throws BankException {
+        check(amt);
+        if (amt > balance + limit())
+            throw new BankException(
+            "Insufficient funds");
+        balance -= amt;
+        record("Withdraw", amt);
+    }
+    void printHistory() {
+        for (String t : history)
+            System.out.println("     " + t);
+    }
+    public String toString() {
+        return String.format(
+            "%d %-6s %-4s %9.2f",
+            number, holder, type(), balance);
+    }
+}
+
+class SavingsAccount extends Account {
+    SavingsAccount(int n, String h,
+        double b) {
+        super(n, h, b);
+    }
+    double limit() { return 0; }
+    String type() { return "SAV"; }
+    void addInterest(double rate) {
+        double i = balance * rate / 100;
+        balance += i;
+        record("Interest", i);
+    }
+}
+
+class CurrentAccount extends Account {
+    CurrentAccount(int n, String h,
+        double b) {
+        super(n, h, b);
+    }
+    double limit() { return 5000; }
+    String type() { return "CUR"; }
+}
+
+class Bank {
+    private final Map<Integer, Account>
+        accounts = new LinkedHashMap<>();
+    void add(Account a) {
+        accounts.put(a.getNumber(), a);
+    }
+    Account find(int no)
+        throws BankException {
+        Account a = accounts.get(no);
+        if (a == null)
+            throw new BankException(
+            "Account not found");
+        return a;
+    }
+    void transfer(int from, int to,
+        double amt) throws BankException {
+        Account src = find(from);
+        Account dst = find(to);
+        if (src == dst)
+            throw new BankException(
+            "Same account");
+        src.withdraw(amt);
+        dst.deposit(amt);
+    }
+    void report() {
+        for (Account a : accounts.values())
+            System.out.println(a);
+    }
+}
